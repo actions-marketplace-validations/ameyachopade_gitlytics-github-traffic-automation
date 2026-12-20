@@ -10,8 +10,8 @@
 
 <br/>
 
-**Never lose your repository traffic data again.**  
-GitHub automatically deletes repository traffic after 14 days. This zero-maintenance GitHub Action runs on the 1st, 8th, 15th, and 22nd of each month (a 7-day cadence) to seamlessly capture, deduplicate, and archive views, clones, referrers, and paths into clean monthly CSV vaults.
+**Keep a permanent, queryable archive of your repository telemetry.**  
+This zero-maintenance GitHub Action runs on the 1st, 8th, 15th, and 22nd of each month (a 7-day cadence) to capture, deduplicate, and archive views, clones, referrers, paths, stars, forks, and releases into clean monthly CSV vaults that plug directly into the wider **Gitlytics** platform (**Code Guard**, **Security Deep Scan**, **Triage Inbox**, **Cloud AST**, and **MCP**).
 
 <!-- GITLYTICS:ECOSYSTEM_BADGES:START -->
 [![PyPI](https://api.gitlytics.dev/api/badge/pypi/gitlytics.svg?label=PyPI&color=E25A1C&theme=gitlytics-dark&variant=clay)](https://pypi.org/project/gitlytics/)
@@ -42,27 +42,25 @@ GitHub automatically deletes repository traffic after 14 days. This zero-mainten
 
 ---
 
-## 🧐 Why Is Automation Essential?
+## 🧐 Why Automate Telemetry Archiving?
 
-> [!WARNING]
-> **The 14-Day Traffic Cliff:** GitHub natively **only retains repository traffic data for the last 14 days**. After two weeks, your views, clones, top referrers, and popular paths are permanently deleted and cannot be recovered.
-
-If you want to track repository adoption, measure the impact of product launches, or maintain complete historical analytics, you need automated snapshots.
+> [!NOTE]
+> **Continuous Historical Archives:** GitHub's native traffic insights only expose a short rolling window. Archiving snapshots into your own repository gives your team permanent, version-controlled history for release attribution, adoption tracking, and offline analysis.
 
 ### ⏱️ The Smart 7-Day Overlap Strategy
 
-Running an action every day wastes GitHub Actions runner minutes. Running once a month causes data loss.
+Running an action every day wastes GitHub Actions runner minutes. Running once a month risks gaps.
 
 Gitlytics triggers automatically on the **1st, 8th, 15th, and 22nd of each month** (a 7-day cadence):
-- **0 Missed Data**: GitHub preserves 14 days, so the schedule leaves a 7-day safety margin - one failed or scheduler-delayed run cannot lose traffic.
+- **0 Missed Data**: The weekly schedule overlaps each rolling window with a 7-day safety margin so one failed or delayed run cannot lose metrics.
 - **80%+ CI Minutes Saved**: Running 4 times per month instead of 30 times saves runner quotas.
 - **Smart Deduplication**: The underlying `gitlytics` sync engine automatically merges date ranges without duplicates.
 
 ```mermaid
 flowchart LR
-    A["GitHub Traffic API\n(14-Day Rolling History)"] -->|"Sync on the 1st, 8th, 15th & 22nd\n(7-Day Safety Margin)"| B["Gitlytics Action Engine\n(gitlytics sync)"]
+    A["GitHub Traffic API\n(Rolling Window)"] -->|"Sync on the 1st, 8th, 15th & 22nd\n(7-Day Safety Margin)"| B["Gitlytics Action Engine\n(gitlytics sync)"]
     B -->|"Deduplicate & Partition"| C[("Monthly CSV Vaults\ndata/traffic_YYYY-MM.csv")]
-    C --> D["Gitlytics Web Studio\n(dashboard.gitlytics.dev)"]
+    C --> D["Gitlytics Cloud Workspace\n(dashboard.gitlytics.dev)"]
     C --> E["Dynamic Profile Widgets & Cards"]
 ```
 
@@ -73,7 +71,7 @@ flowchart LR
 1. **Trigger Engine (`.github/workflows/fetch_traffic.yml`)**:  
    Runs on a schedule (`cron: '0 17 1,8,15,22 * *'`) at **17:00 UTC on the 1st, 8th, 15th, and 22nd of each month**, plus supports manual execution anytime (`workflow_dispatch`).
 
-2. **Core Sync Logic (`gitlytics==0.12.0`)**:  
+2. **Core Sync Logic (`gitlytics==0.13.1`)**:  
    Authenticates securely using your GitHub Personal Access Token (PAT) and queries:
    - Daily views & unique visitors
    - Git clones & unique cloners
@@ -177,7 +175,7 @@ Consolidate traffic metrics for **all your repositories** into a single private 
 | `traffic_token` | GitHub Personal Access Token (PAT). Fine-grained tokens need **Administration: Read** + **Metadata: Read**; classic tokens need the `repo` scope. | **Yes** | - |
 | `repository` | Repository to back up as `owner/repo`, a comma-separated list (`owner/r1, owner/r2`), or `all` for every repository the token can read. Specific repos also drive per-repo permission preflight. | No | current repository (Option B template sets `'all'`) |
 | `data_dir` | Relative directory path where historical monthly CSV files are saved. | No | `'data/'` |
-| `metrics` | Space-separated list of metrics to capture. Dropping `referrers` or `paths` permanently loses that data after GitHub's 14-day window. Using the default preserves all repository metadata columns as well. | No | `'views clones referrers paths stars forks releases'` |
+| `metrics` | Space-separated list of metrics to capture. Dropping `referrers` or `paths` skips archiving those fields from the rolling window. Using the default preserves all repository metadata columns as well. | No | `'views clones referrers paths stars forks releases'` |
 | `branch` | Branch to commit and push traffic data to. | No | current branch |
 | `include_private` | When `repository` is `all`, set to `'true'` to archive private repositories too. The default `'false'` keeps private repository names and their traffic out of the committed CSV vault. Explicit `owner/repo` entries are always archived. | No | `'false'` |
 
@@ -195,7 +193,7 @@ Consolidate traffic metrics for **all your repositories** into a single private 
 Raw CSV files are safe and durable, but visualizing them provides instant clarity:
 
 1. **Upload to Web Studio**: Upload your generated monthly CSV files directly to **[dashboard.gitlytics.dev](https://dashboard.gitlytics.dev)** to generate interactive charts, referral breakdowns, and visitor trends.
-2. **CI Step Summary Digest (`gitlytics>=0.11.0`)**: Pipe `gitlytics report --data-dir ./data --format md >> "$GITHUB_STEP_SUMMARY"` after syncing to render a live 14-day Markdown summary table directly in GitHub Actions.
+2. **CI Step Summary Digest (`gitlytics>=0.11.0`)**: Pipe `gitlytics report --data-dir ./data --format md >> "$GITHUB_STEP_SUMMARY"` after syncing to render a live Markdown summary table directly in GitHub Actions.
 3. **Dynamic Profile Cards**: Display your activity across your GitHub profile using Gitlytics' **[50 Dynamic SVG Profile Cards](https://widgets.gitlytics.dev)**.
 4. **Python & Jupyter**: Load the CSV directly into Pandas:
    ```python
@@ -216,7 +214,7 @@ Raw CSV files are safe and durable, but visualizing them provides instant clarit
 | **[gitlytics-github-traffic-automation](https://github.com/ameyachopade/gitlytics-github-traffic-automation)** *(this repo)* | Composite GitHub Action for automated CSV traffic backups | [GitHub Action](https://github.com/ameyachopade/gitlytics-github-traffic-automation) |
 | **Gitlytics Portfolio** | One-stop verified recruiter portfolio across GitHub, 12 coding & AI platforms, packages & Visual PDF export | [portfolio.gitlytics.dev](https://portfolio.gitlytics.dev) |
 | **Gitlytics Web & Docs** | Official Homepage, Docs Hub & Engineering Blog | [gitlytics.dev](https://gitlytics.dev) / [docs.gitlytics.dev](https://docs.gitlytics.dev) / [blog.gitlytics.dev](https://blog.gitlytics.dev) |
-| **Gitlytics Cloud Dashboard** | Hosted Analytics Dashboard, Org Command Center, 30 Curated OSS Collections, Embed Studio & MCP OAuth Consent UI | [dashboard.gitlytics.dev](https://dashboard.gitlytics.dev) |
+| **Gitlytics Cloud Dashboard** | **Code Guard** AI reviewer & Fix PRs, **Security Deep Scan & Delta Scan** (91-CWE SAST + OSV.dev/Dependabot), **Triage Inbox**, Cloud AST Analytics, Org Command Center & MCP OAuth UI | [dashboard.gitlytics.dev](https://dashboard.gitlytics.dev) |
 | **Gitlytics Hosted API & MCP** | 50-card / 200-logo SVG engine, `used_by.svg` & `openssf.svg` badges, & Streamable HTTP MCP server (`/mcp-oauth` & `/mcp`) | [api.gitlytics.dev](https://api.gitlytics.dev) |
 
 ---
