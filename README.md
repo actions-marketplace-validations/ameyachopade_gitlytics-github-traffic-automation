@@ -3,15 +3,15 @@
 <img src="https://raw.githubusercontent.com/ameyachopade/gitlytics/main/assets/logo.png" alt="Gitlytics Logo" width="140" />
 
 # Gitlytics Traffic Sync Automation
+
 ### Automated Long-Term Repository Traffic Vault & Historical Telemetry
 
+Zero-maintenance GitHub Action running on the 1st, 8th, 15th, and 22nd of each month to capture, deduplicate, and archive views, clones, referrers, paths, stars, forks, and releases into monthly CSV vaults.
+
 [![GitHub Actions](https://api.gitlytics.dev/api/badge/tech.svg?slug=githubactions&style=icon_label_value&label=Sync&value=Automated&theme=gitlytics-dark&variant=clay)](https://github.com/features/actions)
-[![Python](https://api.gitlytics.dev/api/badge/tech.svg?slug=python&style=icon_label_value&label=Python&value=3.11%2B&theme=gitlytics-dark&variant=clay)](https://www.python.org/) <!-- Python-3.11+ -->
+[![Python](https://api.gitlytics.dev/api/badge/tech.svg?slug=python&style=icon_label_value&label=Python&value=3.11%2B&theme=gitlytics-dark&variant=clay)](https://www.python.org/)
 
 <br/>
-
-**Keep a permanent, queryable archive of your repository telemetry.**  
-This zero-maintenance GitHub Action runs on the 1st, 8th, 15th, and 22nd of each month (a 7-day cadence) to capture, deduplicate, and archive views, clones, referrers, paths, stars, forks, and releases into clean monthly CSV vaults that plug directly into the wider **Gitlytics** platform (**Code Guard**, **Security Deep Scan**, **Triage Inbox**, **Cloud AST**, and **MCP**).
 
 <!-- GITLYTICS:ECOSYSTEM_BADGES:START -->
 [![PyPI](https://api.gitlytics.dev/api/badge/pypi/gitlytics.svg?label=PyPI&color=E25A1C&theme=gitlytics-dark&variant=clay)](https://pypi.org/project/gitlytics/)
@@ -32,6 +32,8 @@ This zero-maintenance GitHub Action runs on the 1st, 8th, 15th, and 22nd of each
 
 <br/>
 
+**[How It Works](#-the-smart-7-day-overlap-strategy)** · **[Setup](#-setup-guide)** · **[Inputs](#-action-inputs-reference)** · **[Visualize](#-visualizing-your-data)** · **[Ecosystem](#-the-gitlytics-ecosystem)**
+
 </div>
 
 ---
@@ -42,87 +44,54 @@ This zero-maintenance GitHub Action runs on the 1st, 8th, 15th, and 22nd of each
 
 ---
 
-## 🧐 Why Automate Telemetry Archiving?
+## ⏱️ The Smart 7-Day Overlap Strategy
 
-> [!NOTE]
-> **Continuous Historical Archives:** GitHub's native traffic insights only expose a short rolling window. Archiving snapshots into your own repository gives your team permanent, version-controlled history for release attribution, adoption tracking, and offline analysis.
+GitHub's native traffic insights only expose a short rolling window. Running an action every day wastes runner minutes; running monthly risks gaps.
 
-### ⏱️ The Smart 7-Day Overlap Strategy
+Gitlytics runs on the **1st, 8th, 15th, and 22nd of each month** (`cron: '0 17 1,8,15,22 * *'`):
 
-Running an action every day wastes GitHub Actions runner minutes. Running once a month risks gaps.
-
-Gitlytics triggers automatically on the **1st, 8th, 15th, and 22nd of each month** (a 7-day cadence):
-- **0 Missed Data**: The weekly schedule overlaps each rolling window with a 7-day safety margin so one failed or delayed run cannot lose metrics.
-- **80%+ CI Minutes Saved**: Running 4 times per month instead of 30 times saves runner quotas.
-- **Smart Deduplication**: The underlying `gitlytics` sync engine automatically merges date ranges without duplicates.
+- **0 Missed Data** - 7-day overlap absorbs failed or delayed runs without losing metrics.
+- **80%+ CI Minutes Saved** - 4 runs/month instead of 30.
+- **Automatic Deduplication** - `gitlytics==0.13.1` merges date ranges cleanly into `data/traffic_YYYY-MM.csv`.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'darkMode': true, 'background': 'transparent', 'primaryColor': '#221f1c', 'primaryTextColor': '#f5f1ec', 'primaryBorderColor': '#4a4139', 'lineColor': '#a89f96', 'secondaryColor': '#191614', 'tertiaryColor': '#191614', 'clusterBkg': '#191614', 'clusterBorder': '#3b342d', 'titleColor': '#f5f1ec', 'edgeLabelBackground': '#191614', 'fontSize': '14px' }}}%%
 flowchart LR
-    A["GitHub Traffic API\n(Rolling Window)"] -->|"Sync on the 1st, 8th, 15th & 22nd\n(7-Day Safety Margin)"| B["Gitlytics Action Engine\n(gitlytics sync)"]
-    B -->|"Deduplicate & Partition"| C[("Monthly CSV Vaults\ndata/traffic_YYYY-MM.csv")]
-    C --> D["Gitlytics Cloud Workspace\n(dashboard.gitlytics.dev)"]
-    C --> E["Dynamic Profile Widgets & Cards"]
+    A["GitHub Traffic API<br/>(Rolling Window)"] -- "1st, 8th, 15th & 22nd<br/>(7-Day Safety Margin)" --> B["Gitlytics Action Engine<br/>(gitlytics sync)"]
+    B -- "Deduplicate & Partition" --> C[("Monthly CSV Vaults<br/>data/traffic_YYYY-MM.csv")]
+    C --> D["Gitlytics Cloud Workspace<br/>dashboard.gitlytics.dev"]
+    C --> E["Dynamic SVG Profile<br/>Widgets & Cards"]
+
+    classDef nodeDark fill:#221f1c,stroke:#4a4139,color:#f5f1ec,stroke-width:1.2px
+    classDef vaultStyle fill:#261f1a,stroke:#D94A1E,color:#f5f1ec,stroke-width:1.6px
+    class A,B,D,E nodeDark
+    class C vaultStyle
 ```
-
----
-
-## ✨ How It Works
-
-1. **Trigger Engine (`.github/workflows/fetch_traffic.yml`)**:  
-   Runs on a schedule (`cron: '0 17 1,8,15,22 * *'`) at **17:00 UTC on the 1st, 8th, 15th, and 22nd of each month**, plus supports manual execution anytime (`workflow_dispatch`).
-
-2. **Core Sync Logic (`gitlytics==0.13.1`)**:  
-   Authenticates securely using your GitHub Personal Access Token (PAT) and queries:
-   - Daily views & unique visitors
-   - Git clones & unique cloners
-   - Top external referring domains & counts
-   - Most visited file paths
-   - Cumulative star and fork counters
-
-3. **Structured Monthly CSV Vaults (`data/`)**:  
-   Data is partitioned into standardized monthly CSV files (e.g. `data/traffic_2026-06.csv`). Easy to query with Pandas, DuckDB, Excel, or visualize directly in the [Gitlytics Dashboard](https://dashboard.gitlytics.dev).
 
 ---
 
 ## ⚡ Setup Guide
 
-Choose the setup method that best matches your workflow:
-
 ### Option A: Reusable GitHub Action (Recommended)
-Add automated traffic archiving directly into any existing repository.
 
-#### Step 1: Create a Personal Access Token (PAT)
-1. Navigate to GitHub **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens**.
-2. Click **Generate new token**.
-3. Under **Repository access**, select the repository (or repositories) you wish to monitor.
-4. Under **Repository permissions**, set **Administration** to **Read** and **Metadata** to **Read**.
-   GitHub's traffic endpoints require the fine-grained permission set `"Administration" repository permissions (read)` - a read grant is enough, and a write grant would hand this scheduled action destructive repository-admin powers (rename, transfer, delete) that it never uses.
-5. Generate and copy the token. The token owner must be an administrator or collaborator on the repository.
-
-*(Alternatively, you can use a Classic PAT with the `repo` scope. That scope also carries write access to the selected private repositories.)*
-
-#### Step 2: Add Token to Repository Secrets
-1. In your repository, go to **Settings** → **Secrets and variables** → **Actions**.
-2. Click **New repository secret**.
-3. Set the name to `TRAFFIC_TOKEN` and paste your token value.
-
-#### Step 3: Add the Workflow File
-Create `.github/workflows/traffic.yml` in your repository:
+1. **Create a Fine-Grained PAT** - GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Select your target repo(s) and set **Administration: Read** + **Metadata: Read**. *(Read is sufficient; write would grant unnecessary admin rights.)*
+2. **Add Secret** - In your repo, go to **Settings → Secrets and variables → Actions** and add `TRAFFIC_TOKEN`.
+3. **Add `.github/workflows/traffic.yml`**:
 
 ```yaml
 name: Gitlytics Traffic Sync
 
 on:
   schedule:
-    - cron: '0 17 1,8,15,22 * *'  # 1st, 8th, 15th and 22nd at 17:00 UTC
-  workflow_dispatch:            # Allows manual one-click trigger
+    - cron: '0 17 1,8,15,22 * *'  # 1st, 8th, 15th & 22nd at 17:00 UTC
+  workflow_dispatch:
 
 jobs:
   sync-traffic:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write           # Required to commit CSV updates to the repository
+      contents: write
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -133,38 +102,24 @@ jobs:
         with:
           traffic_token: ${{ secrets.TRAFFIC_TOKEN }}
           data_dir: 'data/'
-          # Optional. Defaults to the current repository.
           # repository: 'owner/repo' # or 'owner/r1, owner/r2' or 'all'
           # branch: 'traffic-vault'
           # metrics: 'views clones referrers paths stars forks releases'
 
       - name: Report archive result
-        # Never interpolate an expression directly into a `run:` body - GitHub
-        # substitutes it into the SCRIPT TEXT before bash parses it. Pass it
-        # through `env:` and quote it instead.
         env:
           ROWS_CHANGED: ${{ steps.gitlytics.outputs.changed }}
         run: echo "New rows committed: ${ROWS_CHANGED:-false}"
 ```
 
 > [!IMPORTANT]
-> `actions/checkout` must run before this action. Without a work tree the action cannot commit the CSV vault and fails with an explicit error.
+> `actions/checkout` must run before this action. Pin a release tag (`@v1.2.0`) or commit SHA rather than a moving branch.
 
----
+### Option B: Dedicated Private Traffic Vault (Template Repo)
 
-### Option B: Dedicated Traffic Vault (Template Repository)
-Consolidate traffic metrics for **all your repositories** into a single private repository.
-
-1. **Use This Template**: Click **Use this template** at the top right of this repository → **Create a new repository**.
-2. **Make It Private**: Set the repository visibility to **Private** to protect your analytics data.
-3. **Add Secret**: Under **Settings** → **Secrets and variables** → **Actions**, add `TRAFFIC_TOKEN` using a Classic PAT (`repo` scope) or a fine-grained PAT with **Administration: Read** plus **Metadata: Read**.
-4. **Run First Sync**: Navigate to the **Actions** tab, select **Fetch GitHub Traffic**, and click **Run workflow**. The included `.github/workflows/fetch_traffic.yml` sets `repository: 'all'` so your vault archives all accessible **public** repositories out of the box.
-
-> [!IMPORTANT]
-> **Private repositories are opt-in.** With `repository: 'all'`, only public repositories are archived unless you set `include_private: 'true'`. If you enable it, the committed CSVs will contain your private repository names and traffic metrics - keep the vault repository private.
-
-> [!NOTE]
-> **Pin a release tag, not a branch.** Reference the action as `@v1.2.0` (or a 40-character commit SHA). A moving branch is not a stable contract.
+1. Click **Use this template → Create a new repository** and set visibility to **Private**.
+2. Add `TRAFFIC_TOKEN` under **Settings → Secrets and variables → Actions**.
+3. Run **Actions → Fetch GitHub Traffic → Run workflow** (`repository: 'all'` archives all accessible **public** repos; private repos are opt-in via `include_private: 'true'`).
 
 ---
 
@@ -172,35 +127,32 @@ Consolidate traffic metrics for **all your repositories** into a single private 
 
 | Input | Description | Required | Default |
 | :--- | :--- | :---: | :--- |
-| `traffic_token` | GitHub Personal Access Token (PAT). Fine-grained tokens need **Administration: Read** + **Metadata: Read**; classic tokens need the `repo` scope. | **Yes** | - |
-| `repository` | Repository to back up as `owner/repo`, a comma-separated list (`owner/r1, owner/r2`), or `all` for every repository the token can read. Specific repos also drive per-repo permission preflight. | No | current repository (Option B template sets `'all'`) |
-| `data_dir` | Relative directory path where historical monthly CSV files are saved. | No | `'data/'` |
-| `metrics` | Space-separated list of metrics to capture. Dropping `referrers` or `paths` skips archiving those fields from the rolling window. Using the default preserves all repository metadata columns as well. | No | `'views clones referrers paths stars forks releases'` |
-| `branch` | Branch to commit and push traffic data to. | No | current branch |
-| `include_private` | When `repository` is `all`, set to `'true'` to archive private repositories too. The default `'false'` keeps private repository names and their traffic out of the committed CSV vault. Explicit `owner/repo` entries are always archived. | No | `'false'` |
-
-### Action Outputs
+| `traffic_token` | GitHub PAT (fine-grained **Administration: Read** + **Metadata: Read**, or classic `repo`) | **Yes** | - |
+| `repository` | `owner/repo`, comma-separated list, or `all` | No | current repo *(template: `'all'`)* |
+| `data_dir` | Relative directory where monthly CSV files are saved | No | `'data/'` |
+| `metrics` | Space-separated metrics to capture | No | `'views clones referrers paths stars forks releases'` |
+| `branch` | Target branch for commits | No | current branch |
+| `include_private` | Include private repos when `repository: 'all'` | No | `'false'` |
 
 | Output | Description |
 | :--- | :--- |
-| `changed` | `true` when new traffic rows were committed and pushed, `false` when the vault was already current. |
-| `data_dir` | Directory containing the archived traffic CSV files. |
+| `changed` | `true` when new traffic rows were committed and pushed, `false` otherwise |
+| `data_dir` | Directory containing the archived traffic CSV files |
 
 ---
 
 ## 📊 Visualizing Your Data
 
-Raw CSV files are safe and durable, but visualizing them provides instant clarity:
+- **Web Studio** - Upload monthly CSVs directly to **[dashboard.gitlytics.dev](https://dashboard.gitlytics.dev)**.
+- **CI Step Summary** - Pipe `gitlytics report --data-dir ./data --format md >> "$GITHUB_STEP_SUMMARY"`.
+- **Profile Cards** - Embed dynamic SVGs from **[widgets.gitlytics.dev](https://widgets.gitlytics.dev)**.
+- **Pandas / DuckDB**:
 
-1. **Upload to Web Studio**: Upload your generated monthly CSV files directly to **[dashboard.gitlytics.dev](https://dashboard.gitlytics.dev)** to generate interactive charts, referral breakdowns, and visitor trends.
-2. **CI Step Summary Digest (`gitlytics>=0.11.0`)**: Pipe `gitlytics report --data-dir ./data --format md >> "$GITHUB_STEP_SUMMARY"` after syncing to render a live Markdown summary table directly in GitHub Actions.
-3. **Dynamic Profile Cards**: Display your activity across your GitHub profile using Gitlytics' **[50 Dynamic SVG Profile Cards](https://widgets.gitlytics.dev)**.
-4. **Python & Jupyter**: Load the CSV directly into Pandas:
-   ```python
-   import pandas as pd
-   df = pd.read_csv("data/traffic_2026-06.csv")
-   print(df.groupby("repository")[["views", "unique_visitors"]].sum())
-   ```
+```python
+import pandas as pd
+df = pd.read_csv("data/traffic_2026-06.csv")
+print(df.groupby("repository")[["views", "unique_visitors"]].sum())
+```
 
 ---
 
@@ -208,21 +160,22 @@ Raw CSV files are safe and durable, but visualizing them provides instant clarit
 
 | Project | Role | Link |
 | :--- | :--- | :--- |
-| **[gitlytics](https://github.com/ameyachopade/gitlytics)** | Core Python library, CLI (`fetch`, `sync`, `doctor`, `report`, `analyze`, `gate`, `release-check`, `coverage`, `stars`, `dashboard`, `mcp`), reusable `gitlytics-gate` Action, and self-hosted local dashboard | [PyPI](https://pypi.org/project/gitlytics/) |
-| **[gitlytics-npm](https://github.com/ameyachopade/gitlytics-npm)** | Zero-dependency Node.js CLI, JS/TS SDK, dual-mode MCP & local dashboard | [npm (`@gitlytics/cli`)](https://www.npmjs.com/package/@gitlytics/cli) |
-| **[gitlytics-plugin](https://github.com/ameyachopade/gitlytics-plugin)** | Official Antigravity plugin, MCP configs & 4 Vercel Agent Skills | [skills.sh](https://skills.sh/ameyachopade/gitlytics-plugin) |
+| **[gitlytics](https://github.com/ameyachopade/gitlytics)** | Core Python library, CLI, `gitlytics-gate` Action & local dashboard | [PyPI](https://pypi.org/project/gitlytics/) |
+| **[gitlytics-npm](https://github.com/ameyachopade/gitlytics-npm)** | Zero-dependency Node.js CLI, JS/TS SDK & dual-mode MCP | [npm (`@gitlytics/cli`)](https://www.npmjs.com/package/@gitlytics/cli) |
+| **[gitlytics-plugin](https://github.com/ameyachopade/gitlytics-plugin)** | Official Antigravity plugin, MCP configs & 4 Agent Skills | [skills.sh](https://skills.sh/ameyachopade/gitlytics-plugin) |
 | **[gitlytics-github-traffic-automation](https://github.com/ameyachopade/gitlytics-github-traffic-automation)** *(this repo)* | Composite GitHub Action for automated CSV traffic backups | [GitHub Action](https://github.com/ameyachopade/gitlytics-github-traffic-automation) |
-| **Gitlytics Portfolio** | One-stop verified recruiter portfolio across GitHub, 12 coding & AI platforms, packages & Visual PDF export | [portfolio.gitlytics.dev](https://portfolio.gitlytics.dev) |
-| **Gitlytics Web & Docs** | Official Homepage, Docs Hub & Engineering Blog | [gitlytics.dev](https://gitlytics.dev) / [docs.gitlytics.dev](https://docs.gitlytics.dev) / [blog.gitlytics.dev](https://blog.gitlytics.dev) |
-| **Gitlytics Cloud Dashboard** | **Code Guard** AI reviewer & Fix PRs, **Security Deep Scan & Delta Scan** (91-CWE SAST + OSV.dev/Dependabot), **Triage Inbox**, Cloud AST Analytics, Org Command Center & MCP OAuth UI | [dashboard.gitlytics.dev](https://dashboard.gitlytics.dev) |
-| **Gitlytics Hosted API & MCP** | 50-card / 200-logo SVG engine, `used_by.svg` & `openssf.svg` badges, & Streamable HTTP MCP server (`/mcp-oauth` & `/mcp`) | [api.gitlytics.dev](https://api.gitlytics.dev) |
+| **Web & Cloud Apps** | Dashboard, Portfolio, Widgets, Docs, Blog & API | [dashboard](https://dashboard.gitlytics.dev) · [portfolio](https://portfolio.gitlytics.dev) · [widgets](https://widgets.gitlytics.dev) · [docs](https://docs.gitlytics.dev) · [blog](https://blog.gitlytics.dev) · [api](https://api.gitlytics.dev) |
 
 ---
 
 ## 🤝 Contributing, Security & License
 
-- **Contributing**: See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local testing, workflow hardening rules, and pull request guidelines.
-- **Security**: See [`SECURITY.md`](SECURITY.md) for least-privilege PAT scopes, script-injection defenses, and private vulnerability reporting.
-- **License**: Distributed under the **Apache License 2.0**. See [`LICENSE`](LICENSE) for details.
+- **Contributing** - [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Security** - [`SECURITY.md`](SECURITY.md) (least-privilege PAT scopes & script-injection defenses)
+- **License** - **Apache License 2.0**. See [`LICENSE`](LICENSE) for details.
 
-If this automation helped you save your GitHub traffic data, please give this repository a **⭐ Star on [GitHub](https://github.com/ameyachopade/gitlytics-github-traffic-automation)**!
+<div align="center">
+
+<sub>If this automation saved your GitHub traffic history, consider leaving a <b>⭐ Star on <a href="https://github.com/ameyachopade/gitlytics-github-traffic-automation">GitHub</a></b>.</sub>
+
+</div>
