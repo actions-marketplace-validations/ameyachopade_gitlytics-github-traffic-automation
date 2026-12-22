@@ -119,7 +119,7 @@ jobs:
 
 1. Click **Use this template → Create a new repository** and set visibility to **Private**.
 2. Add `TRAFFIC_TOKEN` under **Settings → Secrets and variables → Actions**.
-3. Run **Actions → Fetch GitHub Traffic → Run workflow** (`repository: 'all'` archives all accessible **public** repos; private repos are opt-in via `include_private: 'true'`).
+3. Run **Actions → Fetch GitHub Traffic → Run workflow** (`repository: 'all'` archives all accessible **public** repos; private repositories are opt-in via `include_private: 'true'`).
 
 ---
 
