@@ -9,12 +9,7 @@ Thank you for contributing to the **Gitlytics Ecosystem**. This repository provi
    git clone https://github.com/ameyachopade/gitlytics-github-traffic-automation.git
    cd gitlytics-github-traffic-automation
    ```
-2. Create a virtual environment and install test requirements (Python 3.11+):
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate   # Windows: .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+2. Ensure Node.js 18+ (22 recommended) is installed for the contract test suite (zero test dependencies). Python 3.11+ is only needed when regenerating `requirements.txt` hashes with `tools/gen_requirements_hashes.py`.
 3. Create a feature branch:
    ```bash
    git checkout -b feat/your-change
@@ -25,7 +20,7 @@ Thank you for contributing to the **Gitlytics Ecosystem**. This repository provi
 Run the action contract and workflow test suite before opening a pull request:
 
 ```bash
-python -m pytest -q
+node --test tests/*.test.mjs
 ```
 
 ## Standards & Guardrails
@@ -38,7 +33,7 @@ python -m pytest -q
 
 ## Pull Request Checklist
 
-- [ ] Tests pass locally (`python -m pytest -q`)
+- [ ] Tests pass locally (`node --test tests/*.test.mjs`)
 - [ ] All workflow/action pins remain SHA-pinned and injection-safe
 - [ ] `README.md` inputs/outputs match `action.yml`
 - [ ] No secrets or personal traffic CSVs are staged
@@ -47,8 +42,9 @@ python -m pytest -q
 
 | Project | Role | Link |
 | :--- | :--- | :--- |
-| [gitlytics](https://github.com/ameyachopade/gitlytics) | Core Python library, CLI, local stdio MCP & local dashboard | [PyPI](https://pypi.org/project/gitlytics) |
+| [gitlytics](https://github.com/ameyachopade/gitlytics) | Core Python library, CLI, local stdio MCP & local dashboard | [PyPI](https://pypi.org/project/gitlytics/) |
+| [gitlytics-npm](https://github.com/ameyachopade/gitlytics-npm) | Zero-dependency Node.js CLI, JS/TS SDK & dual-mode MCP | [npm (`@gitlytics/cli`)](https://www.npmjs.com/package/@gitlytics/cli) |
 | [gitlytics-plugin](https://github.com/ameyachopade/gitlytics-plugin) | Official Antigravity plugin, MCP config & 4 `npx skills` | [skills.sh](https://skills.sh/ameyachopade/gitlytics-plugin) |
 | [gitlytics-github-traffic-automation](https://github.com/ameyachopade/gitlytics-github-traffic-automation) *(this repo)* | Composite GitHub Action for automated CSV backups | [GitHub Action](https://github.com/ameyachopade/gitlytics-github-traffic-automation) |
 | **Gitlytics Web & Docs** | Homepage, Docs Hub & Engineering Blog | [gitlytics.dev](https://gitlytics.dev) / [docs.gitlytics.dev](https://docs.gitlytics.dev) / [blog.gitlytics.dev](https://blog.gitlytics.dev) |
-| Gitlytics Cloud Dashboard & API | Hosted Analytics Dashboard, SVG Engine & MCP Server | [dashboard.gitlytics.dev](https://dashboard.gitlytics.dev) / [api.gitlytics.dev](https://api.gitlytics.dev) |
+| Gitlytics Cloud Apps & API | Hosted Dashboard, Portfolio, Widgets Studio & API | [dashboard.gitlytics.dev](https://dashboard.gitlytics.dev) / [portfolio.gitlytics.dev](https://portfolio.gitlytics.dev) / [widgets.gitlytics.dev](https://widgets.gitlytics.dev) / [api.gitlytics.dev](https://api.gitlytics.dev) |

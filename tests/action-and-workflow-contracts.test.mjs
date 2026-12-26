@@ -493,3 +493,145 @@ test("private repositories are opt-in when repository is 'all'", () => {
   assert.match(README, /include_private/);
   assert.match(README, /Private repositories are opt-in/i);
 });
+
+test("branch inputs are strictly validated against git flag and ref injection", () => {
+  const syncBlock = actionYml.slice(
+    actionYml.indexOf("Sync Traffic Data"),
+    actionYml.indexOf("Commit and Push Historical Vaults"),
+  );
+  const commitBlock = actionYml.slice(
+    actionYml.indexOf("Commit and Push Historical Vaults"),
+  );
+
+  for (const [label, block] of [
+    ["Sync Traffic Data", syncBlock],
+    ["Commit and Push Historical Vaults", commitBlock],
+  ]) {
+    assert.match(
+      block,
+      /validate_branch_ref\s*\(\)/,
+      `${label} must define validate_branch_ref()`,
+    );
+    assert.match(
+      block,
+      /if \[ -z "\$ref" \]/,
+      `${label} must reject empty branch names`,
+    );
+    assert.match(
+      block,
+      /-\*\|\/\*|\*\/|\*\.\.\*/,
+      `${label} must reject leading '-', leading/trailing '/', and '..'`,
+    );
+    assert.match(
+      block,
+      /\*\.lock/,
+      `${label} must reject '.lock' branch suffixes`,
+    );
+    assert.match(
+      block,
+      /\*\[\[:space:\]\]\*/,
+      `${label} must reject whitespace in branch names`,
+    );
+    assert.match(
+      block,
+      /\*\[\[:cntrl:\]\]\*/,
+      `${label} must reject control characters in branch names`,
+    );
+    assert.match(
+      block,
+      /\*\[~\^:\?\*\\\[\]\*/,
+      `${label} must reject git-forbidden ref characters (~^:?*[)`,
+    );
+    assert.match(
+      block,
+      /\*"\\\\"\*/,
+      `${label} must reject backslash in branch names`,
+    );
+    assert.match(
+      block,
+      /git check-ref-format --branch "\$ref"/,
+      `${label} must cross-check branch refs with git check-ref-format`,
+    );
+    assert.match(
+      block,
+      /validate_branch_ref "\$TARGET_BRANCH"/,
+      `${label} must validate TARGET_BRANCH before using it with git`,
+    );
+  }
+
+  assert.match(syncBlock, /if \[ -n "\$INPUT_BRANCH" \]; then\s+validate_branch_ref "\$INPUT_BRANCH"/);
+  assert.match(syncBlock, /git fetch -- origin "\$TARGET_BRANCH"/);
+  assert.match(commitBlock, /git push -u -- origin "\$TARGET_BRANCH"/);
+  assert.match(commitBlock, /git pull --rebase -- origin "\$TARGET_BRANCH"/);
+  assert.match(commitBlock, /git push -- origin "\$TARGET_BRANCH"/);
+  assert.match(commitBlock, /git fetch -- origin "\$TARGET_BRANCH"/);
+});
+
+test("PyPI installation comments reflect the published package without dropping hash pinning", () => {
+  const requirements = read("requirements.txt");
+  const hashGen = read("tools/gen_requirements_hashes.py");
+
+  for (const [name, content] of [
+    ["action.yml", actionYml],
+    ["requirements.txt", requirements],
+    ["tools/gen_requirements_hashes.py", hashGen],
+  ]) {
+    assert.doesNotMatch(
+      content,
+      /no PyPI release yet|not\s+#?\s*on PyPI yet|not published on PyPI\s+yet/i,
+      `${name} must not claim gitlytics has no PyPI release yet`,
+    );
+    assert.match(
+      content,
+      /published on PyPI/i,
+      `${name} should state gitlytics is published on PyPI`,
+    );
+  }
+
+  assert.match(actionYml, /--no-deps "gitlytics==\$VERSION"/);
+  assert.match(actionYml, /--require-hashes -r "\$ACTION_PATH\/requirements\.txt"/);
+  assert.equal(read(".gitlytics-version").trim(), "0.13.1");
+});
+
+test("CONTRIBUTING documents the Node contract test suite and complete ecosystem links", () => {
+  const contributing = read("CONTRIBUTING.md");
+
+  assert.match(contributing, /node --test tests\/\*\.test\.mjs/);
+  assert.doesNotMatch(contributing, /\bpytest\b/i);
+  assert.match(contributing, /gitlytics-npm/);
+  assert.match(contributing, /portfolio\.gitlytics\.dev/);
+  assert.match(contributing, /widgets\.gitlytics\.dev/);
+});
+
+test("preflight validates extracted FIRST_REPO without greedy sed and workflow comments stay clean", () => {
+  const preflight = actionYml.slice(
+    actionYml.indexOf("Verify token permissions"),
+    actionYml.indexOf("Set up Python"),
+  );
+
+  assert.doesNotMatch(
+    preflight,
+    /sed -n 's\/\.\*"full_name"/,
+    "preflight must not extract FIRST_REPO with greedy .* sed",
+  );
+  assert.match(
+    preflight,
+    /grep -oE '"full_name"/,
+    "preflight should extract the first full_name token non-greedily",
+  );
+  assert.match(
+    preflight,
+    /\[\[ "\$FIRST_REPO" =~ \^\[A-Za-z0-9\._-\]\+\/\[A-Za-z0-9\._-\]\+\$ \]\]/,
+    "preflight must validate FIRST_REPO against strict owner/repo format",
+  );
+  assert.match(
+    preflight,
+    /\[\[ "\$FIRST_REPO" == \*"\.\."\* \]\]/,
+    "preflight must reject '..' in FIRST_REPO",
+  );
+  assert.doesNotMatch(
+    workflow,
+    /^\s*#,/m,
+    "workflow comments must not contain stray '#,' typo",
+  );
+});

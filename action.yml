@@ -181,8 +181,12 @@ runs:
             REPOS_ATTEMPT=$((REPOS_ATTEMPT + 1))
           done
           if [ "$REPOS_STATUS" = "200" ]; then
-            FIRST_REPO="$(sed -n 's/.*"full_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$PREFLIGHT_BODY" | head -n 1)"
+            FIRST_REPO="$(grep -oE '"full_name"[[:space:]]*:[[:space:]]*"[^"]+"' "$PREFLIGHT_BODY" | head -n 1 | sed -E 's/^"full_name"[[:space:]]*:[[:space:]]*"([^"]+)"$/\1/' || true)"
             if [ -n "$FIRST_REPO" ]; then
+              if ! [[ "$FIRST_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || [[ "$FIRST_REPO" == *".."* ]] || [[ "$FIRST_REPO" == -* ]]; then
+                echo "::error::Unexpected repository name '$FIRST_REPO' returned by GitHub API during preflight."
+                exit 1
+              fi
               probe_endpoint "traffic access for $FIRST_REPO" \
                 "https://api.github.com/repos/${FIRST_REPO}/traffic/views"
               TRAFFIC_PROBE_OK=1
@@ -241,11 +245,10 @@ runs:
           exit 1
         fi
 
-        # `gitlytics` has no PyPI release yet, so it is
-        # installed without dependencies and every third-party package is
-        # installed from a hash-pinned lockfile. Otherwise a malicious
-        # requests/pandas/numpy release would run in a job holding the user's
-        # repo-scoped PAT and a contents:write GITHUB_TOKEN.
+        # `gitlytics` is published on PyPI (pinned at 0.13.1 in
+        # .gitlytics-version until 0.14.0 ships). It is installed with
+        # --no-deps so every third-party runtime dependency stays hash-pinned
+        # in requirements.txt via --require-hashes.
         python -m pip install --no-cache-dir --disable-pip-version-check \
           --no-deps "gitlytics==$VERSION"
         python -m pip install --no-cache-dir --disable-pip-version-check \
@@ -284,6 +287,33 @@ runs:
         GITHUB_TOKEN="${GITHUB_TOKEN%"${GITHUB_TOKEN##*[![:space:]]}"}"
         echo "::add-mask::$GITHUB_TOKEN"
 
+        validate_branch_ref() {
+          local ref="$1"
+          # Reject empty names, leading '-', leading/trailing '/', '//', '..',
+          # '@', '@{', '.lock' suffixes, dot-edge segments, whitespace, control
+          # chars, and Git-forbidden ref characters (~ ^ : ? * [ \).
+          if [ -z "$ref" ]; then
+            echo "::error::Invalid branch name: must not be empty."
+            exit 1
+          fi
+          case "$ref" in
+            -*|/*|*/|*//*|*..*|@|*"@{"*|*.lock|*.lock/*|.*|*/.*|*.|*./*|*[[:space:]]*|*[[:cntrl:]]*|*[~^:?*\[]*|*"\\"*)
+              echo "::error::Invalid branch name '$ref': contains disallowed characters or git ref syntax."
+              exit 1
+              ;;
+          esac
+          if command -v git >/dev/null 2>&1; then
+            if ! git check-ref-format --branch "$ref" >/dev/null 2>&1; then
+              echo "::error::Invalid branch name '$ref': rejected by git check-ref-format."
+              exit 1
+            fi
+          fi
+        }
+
+        if [ -n "$INPUT_BRANCH" ]; then
+          validate_branch_ref "$INPUT_BRANCH"
+        fi
+
         # Check out target branch BEFORE syncing so gitlytics merges onto any
         # existing remote vault CSVs rather than starting from a different branch.
         if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -292,9 +322,10 @@ runs:
           if [ -z "$TARGET_BRANCH" ]; then
             TARGET_BRANCH="main"
           fi
+          validate_branch_ref "$TARGET_BRANCH"
           if [ "$TARGET_BRANCH" != "$CURRENT_BRANCH" ]; then
             if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
-              git fetch origin "$TARGET_BRANCH"
+              git fetch -- origin "$TARGET_BRANCH"
               git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
             else
               git checkout -B "$TARGET_BRANCH"
@@ -434,11 +465,39 @@ runs:
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
 
+        validate_branch_ref() {
+          local ref="$1"
+          # Reject empty names, leading '-', leading/trailing '/', '//', '..',
+          # '@', '@{', '.lock' suffixes, dot-edge segments, whitespace, control
+          # chars, and Git-forbidden ref characters (~ ^ : ? * [ \).
+          if [ -z "$ref" ]; then
+            echo "::error::Invalid branch name: must not be empty."
+            exit 1
+          fi
+          case "$ref" in
+            -*|/*|*/|*//*|*..*|@|*"@{"*|*.lock|*.lock/*|.*|*/.*|*.|*./*|*[[:space:]]*|*[[:cntrl:]]*|*[~^:?*\[]*|*"\\"*)
+              echo "::error::Invalid branch name '$ref': contains disallowed characters or git ref syntax."
+              exit 1
+              ;;
+          esac
+          if command -v git >/dev/null 2>&1; then
+            if ! git check-ref-format --branch "$ref" >/dev/null 2>&1; then
+              echo "::error::Invalid branch name '$ref': rejected by git check-ref-format."
+              exit 1
+            fi
+          fi
+        }
+
+        if [ -n "$INPUT_BRANCH" ]; then
+          validate_branch_ref "$INPUT_BRANCH"
+        fi
+
         CURRENT_BRANCH="$(git branch --show-current 2>/dev/null || true)"
         TARGET_BRANCH="${INPUT_BRANCH:-${CURRENT_BRANCH:-${GITHUB_REF_NAME:-main}}}"
         if [ -z "$TARGET_BRANCH" ]; then
           TARGET_BRANCH="main"
         fi
+        validate_branch_ref "$TARGET_BRANCH"
 
         REMOTE_EXISTS=0
         if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
@@ -465,7 +524,7 @@ runs:
           for attempt in 1 2 3; do
             echo "Pushing changes (attempt $attempt)..."
             if [ "$REMOTE_EXISTS" -eq 0 ]; then
-              if git push -u origin "$TARGET_BRANCH"; then
+              if git push -u -- origin "$TARGET_BRANCH"; then
                 PUSH_SUCCESS=1
                 break
               fi
@@ -478,8 +537,8 @@ runs:
               fi
             fi
 
-            if git pull --rebase origin "$TARGET_BRANCH"; then
-              if git push origin "$TARGET_BRANCH"; then
+            if git pull --rebase -- origin "$TARGET_BRANCH"; then
+              if git push -- origin "$TARGET_BRANCH"; then
                 PUSH_SUCCESS=1
                 break
               else
@@ -497,7 +556,7 @@ runs:
                   cp "$csv" "$TMP_BACKUP/$rel"
                 done < <(find "$INPUT_DATA_DIR" -type f -name 'traffic_*.csv' -print0)
               fi
-              git fetch origin "$TARGET_BRANCH"
+              git fetch -- origin "$TARGET_BRANCH"
               git reset --hard "origin/$TARGET_BRANCH"
               python -c "import pathlib, sys, pandas as pd; from gitlytics.automation import _write_df_to_csv; b, t = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); t.mkdir(parents=True, exist_ok=True); [((t / s.relative_to(b)).parent.mkdir(parents=True, exist_ok=True), _write_df_to_csv(pd.read_csv(s), str(t / s.relative_to(b)))) for s in sorted(b.rglob('traffic_*.csv'))]" "$TMP_BACKUP" "$INPUT_DATA_DIR"
               rm -rf "$TMP_BACKUP"
