@@ -7,9 +7,11 @@
 #   python -m pip install --no-cache-dir --disable-pip-version-check \
 #     --require-hashes -r requirements.txt
 #
-# `gitlytics` itself is installed separately with --no-deps because it is not
-# on PyPI yet; once it is published, add its hash here and drop
-# --no-deps. Regenerate this file with tools/gen_requirements_hashes.py.
+# `gitlytics` itself is published on PyPI (currently pinned at 0.13.1 in
+# .gitlytics-version until 0.14.0 ships) and is installed separately with
+# --no-deps so every third-party dependency stays hash-pinned here without
+# breaking --require-hashes. Regenerate this file with
+# tools/gen_requirements_hashes.py.
 
 --only-binary=:all:
 requests==2.34.2 \

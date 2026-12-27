@@ -4,7 +4,7 @@ on:
   schedule:
     # 1st, 8th, 15th and 22nd of each month at 17:00 UTC. A 7-day cadence
     # leaves a 7-day safety margin inside GitHub's 14-day retention window
-    #, so one failed or delayed run cannot lose data.
+    # so one failed or delayed run cannot lose data.
     - cron: '0 17 1,8,15,22 * *'
   workflow_dispatch:
 
